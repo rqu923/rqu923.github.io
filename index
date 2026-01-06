@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>錯字泡泡龍 (學生專屬版)</title>
+    <style>
+        /* --- 基礎設定 --- */
+        body { font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif; background-color: #f0f4f8; margin: 0; display: flex; height: 100vh; overflow: hidden;}
+        
+        /* 版面配置 */
+        .main-area { flex: 3; display: flex; flex-direction: column; align-items: center; position: relative; }
+        .sidebar { 
+            flex: 1; background: white; border-left: 1px solid #ddd; padding: 20px; 
+            overflow-y: auto; box-shadow: -2px 0 5px rgba(0,0,0,0.05); display: flex; flex-direction: column;
+        }
+
+        /* 輸入區塊 */
+        .input-group { 
+            margin-top: 20px; background: white; padding: 15px 25px; border-radius: 20px; 
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1); z-index: 10; display: flex; gap: 10px; 
+            align-items: center; flex-wrap: wrap; justify-content: center;
+        }
+        input { padding: 8px 12px; border: 2px solid #ddd; border-radius: 10px; font-size: 15px; outline: none; }
+        input:focus { border-color: #4CAF50; }
+        
+        /* 按鈕樣式 */
+        .btn { padding: 8px 16px; color: white; border: none; border-radius: 10px; cursor: pointer; font-size: 15px; font-weight: bold; transition: 0.2s; white-space: nowrap; }
+        .btn-add { background-color: #4CAF50; }
+        .btn-add:hover { background-color: #45a049; }
+        .btn-quiz { background-color: #2196F3; } 
+        .btn-quiz:hover { background-color: #1e88e5; }
+        .btn-copy { background-color: #9C27B0; margin-top: auto; margin-bottom: 10px; } /* 紫色回報按鈕 */
+        .btn-reset { background-color: #999; font-size: 12px; padding: 5px 10px; }
+        .btn-submit { background-color: #FF9800; margin-top: 10px; width: 100%; font-size: 18px;}
+
+        /* 泡泡容器 */
+        #bubble-container { 
+            width: 95%; height: 75%; margin-top: 20px; border: 2px dashed #ccc; 
+            border-radius: 20px; position: relative; background: #fafafa; overflow: hidden; 
+        }
+        
+        .bubble {
+            position: absolute; border-radius: 50%; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; color: white; font-weight: bold;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2); transition: all 0.5s; cursor: pointer; user-select: none;
+            text-align: center; line-height: 1.2;
+        }
+        .bubble:hover { transform: scale(1.1); z-index: 100; filter: brightness(1.1); }
+
+        /* 排行榜 */
+        h2 { margin-top: 0; color: #333; border-bottom: 2px solid #4CAF50; padding-bottom: 10px; font-size: 20px; }
+        .rank-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #eee; }
+        .rank-info { display: flex; flex-direction: column; }
+        .rank-word { font-size: 18px; font-weight: bold; color: #555; }
+        .rank-sub { font-size: 12px; color: #999; }
+        .rank-count { background: #FF9800; color: white; padding: 2px 8px; border-radius: 10px; font-size: 14px; }
+
+        /* 彈窗 */
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 1000;
+        }
+        .modal-content { background: white; padding: 30px; border-radius: 15px; text-align: center; width: 350px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
+        
+        /* 測驗專用樣式 */
+        .quiz-question-text { font-size: 40px; color: #2196F3; margin: 10px 0; font-weight: bold; }
+        .quiz-hint { color: #666; font-size: 14px; margin-bottom: 10px; }
+        .option-btn { 
+            background: #f0f0f0; border: 2px solid #ddd; padding: 12px; font-size: 22px; margin-top: 10px; width: 100%;
+            border-radius: 10px; cursor: pointer; transition: 0.2s; color: #333;
+        }
+        .option-btn:hover { background: #e3f2fd; border-color: #2196F3; }
+        
+        .quiz-input {
+            width: 80%; padding: 10px; font-size: 20px; text-align: center; 
+            border: 2px solid #2196F3; border-radius: 10px; margin-top: 10px;
+        }
+
+        @media (max-width: 768px) {
+            body { flex-direction: column; overflow: auto; height: auto; }
+            .sidebar { width: 100%; border-left: none; border-top: 1px solid #ddd; height: auto; }
+            #bubble-container { height: 50vh; }
+            .input-group { flex-direction: column; width: 90%; }
+            input { width: 100%; box-sizing: border-box; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="main-area">
+        <div class="input-group">
+            <input type="text" id="wordInput" placeholder="錯字 (必填)" style="width: 100px;">
+            <input type="text" id="pinyinInput" placeholder="拼音 (必填)" style="width: 120px;">
+            <input type="text" id="distractInput" placeholder="混淆字 (選填,僅詞語用)" style="width: 150px;" onkeypress="handleEnter(event)">
+            <button class="btn btn-add" onclick="addWord()">➕ 記錄錯字</button>
+            <button class="btn btn-quiz" onclick="startBatchQuiz()">🚀 5題連測</button>
+        </div>
+
+        <div id="bubble-container"></div>
+        <p style="color: #999; font-size: 14px; margin-top: 10px;">💡 資料會自動存在你的設備中。詞語考選字，單字考拼音。</p>
+    </div>
+
+    <div class="sidebar">
+        <h2>🏆 歷史排行榜</h2>
+        <div id="leaderboard-list"></div>
+        
+        <button class="btn btn-copy" onclick="exportData()">📋 複製成績單 (給老師)</button>
+        <button class="btn btn-reset" onclick="resetAllData()">⚠️ 清除所有資料重來</button>
+    </div>
+
+    <div id="write-modal" class="modal">
+        <div class="modal-content">
+            <h3>🛡️ 消字複習 (手寫)</h3>
+            <p>請正確輸入三次這個字：</p>
+            <div id="target-word" style="font-size: 40px; margin: 15px 0; color: #333;">?</div>
+            <input type="text" id="reviewInput" placeholder="禁止複製貼上..." autocomplete="off" onpaste="return false" oncopy="return false" oncut="return false">
+            <br><br>
+            <button class="btn btn-add" onclick="checkWriteAnswer()">確定</button>
+            <button class="btn" onclick="closeModals()" style="background-color: #999; margin-left: 10px;">取消</button>
+        </div>
+    </div>
+
+    <div id="quiz-modal" class="modal">
+        <div class="modal-content">
+            <div id="quiz-progress" style="color:#666; font-weight:bold;">題目 1 / 5</div>
+            <h3 id="quiz-type-title">測驗種類</h3>
+            <p id="quiz-instruction" class="quiz-hint">說明文字</p>
+            <div id="quiz-question-display" class="quiz-question-text">?</div>
+            <div id="quiz-interaction-area"></div>
+            <br>
+            <button class="btn" onclick="closeModals()" style="background-color: #999; margin-top: 10px;">結束測驗</button>
+        </div>
+    </div>
+
+    <script>
+        // 預設資料
+        const defaultData = {
+            "烏龜": { current: 5, total: 5, pinyin: "wu1 gui1", distractors: ["烏歸", "烏規"] },
+            "藍": { current: 2, total: 2, pinyin: "lan2", distractors: [] }
+        };
+
+        const fallbackWords = ["天地", "科學", "學習", "快樂", "朋友"];
+        const container = document.getElementById('bubble-container');
+        const leaderboardList = document.getElementById('leaderboard-list');
+        const colors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#FFA07A', '#96CEB4', '#FFEEAD'];
+        
+        let typoData = {};
+
+        window.onload = function() {
+            loadData();
+            refreshUI();
+            document.getElementById('reviewInput').addEventListener('contextmenu', event => event.preventDefault());
+        };
+
+        function saveData() { localStorage.setItem('myTypoData_v3', JSON.stringify(typoData)); }
+        
+        function loadData() {
+            const saved = localStorage.getItem('myTypoData_v3');
+            typoData = saved ? JSON.parse(saved) : JSON.parse(JSON.stringify(defaultData));
+        }
+
+        function resetAllData() {
+            if (confirm("確定要刪除所有紀錄嗎？")) {
+                localStorage.removeItem('myTypoData_v3');
+                typoData = {}; 
+                refreshUI();
+            }
+        }
+
+        // --- 新增：匯出資料給老師 ---
+        function exportData() {
+            const sortedList = Object.keys(typoData).map(key => ({ word: key, ...typoData[key] })).sort((a, b) => b.total - a.total);
+            
+            if (sortedList.length === 0) {
+                alert("目前沒有資料可以複製喔！");
+                return;
+            }
+
+            let report = "【錯字練習成績單】\n";
+            let totalErrors = 0;
+            
+            sortedList.forEach((item, index) => {
+                report += `${index + 1}. ${item.word} (累計錯 ${item.total} 次)\n`;
+                totalErrors += item.total;
+            });
+            
+            report += `------------------\n總計錯誤次數：${totalErrors}`;
+
+            navigator.clipboard.writeText(report).then(() => {
+                alert("✅ 成績單已複製！\n請去貼上給老師看。");
+            }).catch(err => {
+                alert("複製失敗，請手動截圖。");
+            });
+        }
+
+        // --- 輸入與顯示邏輯 ---
+        function handleEnter(e) { if (e.key === 'Enter') addWord(); }
+
+        function addWord() {
+            const wInput = document.getElementById('wordInput');
+            const pInput = document.getElementById('pinyinInput');
+            const dInput = document.getElementById('distractInput');
+
+            const word = wInput.value.trim();
+            const pinyin = pInput.value.trim();
+            
+            if (!word || !pinyin) { 
+                alert("請填寫「錯字」與「拼音」！"); return; 
+            }
+
+            const rawDistract = dInput.value.replace(/，/g, ',').split(',');
+            const distractors = rawDistract.map(s => s.trim()).filter(s => s.length > 0);
+
+            if (typoData[word]) {
+                typoData[word].current++; 
+                typoData[word].total++;
+                typoData[word].pinyin = pinyin;
+                if (distractors.length > 0) typoData[word].distractors = distractors;
+            } else {
+                typoData[word] = { current: 1, total: 1, pinyin: pinyin, distractors: distractors };
+            }
+
+            wInput.value = ''; pInput.value = ''; dInput.value = ''; wInput.focus();
+            saveData(); refreshUI();
+        }
+
+        function refreshUI() {
+            renderBubbles();
+            renderLeaderboard();
+        }
+
+        function renderBubbles() {
+            container.innerHTML = '';
+            const rect = container.getBoundingClientRect();
+
+            for (const [word, data] of Object.entries(typoData)) {
+                if (data.current <= 0) continue;
+
+                const bubble = document.createElement('div');
+                bubble.className = 'bubble';
+                bubble.innerHTML = `<span>${word}<br><small style="font-size:0.6em">x${data.current}</small></span>`;
+                
+                const size = Math.min(50 + (data.current * 10), 160); 
+                bubble.style.width = `${size}px`; bubble.style.height = `${size}px`;
+                bubble.style.fontSize = `${Math.max(16, size/3.5)}px`;
+                
+                if (data.current >= 5) {
+                    bubble.style.backgroundColor = '#FF4444'; 
+                    bubble.style.boxShadow = '0 0 15px rgba(255, 68, 68, 0.6)';
+                } else {
+                    const colorIndex = word.charCodeAt(0) % colors.length;
+                    bubble.style.backgroundColor = colors[colorIndex];
+                }
+
+                const maxLeft = rect.width - size; const maxTop = rect.height - size;
+                bubble.style.left = `${Math.random() * maxLeft}px`; bubble.style.top = `${Math.random() * maxTop}px`;
+                bubble.onclick = () => openWriteGame(word);
+                container.appendChild(bubble);
+            }
+        }
+
+        function renderLeaderboard() {
+            leaderboardList.innerHTML = '';
+            const sortedList = Object.keys(typoData).map(key => ({ word: key, ...typoData[key] })).sort((a, b) => b.total - a.total);
+
+            if (sortedList.length === 0) {
+                leaderboardList.innerHTML = '<div style="color:#999; text-align:center;">尚無記錄</div>'; return;
+            }
+
+            sortedList.forEach((item, index) => {
+                const div = document.createElement('div');
+                div.className = `rank-item`;
+                let typeLabel = item.word.length > 1 ? '<span style="color:#2196F3; font-size:10px; border:1px solid #2196F3; border-radius:4px; padding:0 2px;">詞</span>' : '<span style="color:#4CAF50; font-size:10px; border:1px solid #4CAF50; border-radius:4px; padding:0 2px;">單</span>';
+                div.innerHTML = `
+                    <div class="rank-info">
+                        <div>
+                            <span style="font-weight:bold; color:#ccc; margin-right:5px;">${index + 1}.</span>
+                            <span class="rank-word">${item.word}</span> ${typeLabel}
+                            <span class="rank-count" style="margin-left:5px;">${item.total}次</span>
+                        </div>
+                        <div class="rank-sub">${item.pinyin}</div>
+                    </div>
+                `;
+                leaderboardList.appendChild(div);
+            });
+        }
+
+        // --- 手寫消泡泡邏輯 ---
+        let currentReviewWord = '';
+        function openWriteGame(word) {
+            currentReviewWord = word;
+            document.getElementById('write-modal').style.display = 'flex';
+            document.getElementById('target-word').innerText = word;
+            const input = document.getElementById('reviewInput');
+            input.value = ''; input.focus();
+        }
+
+        function checkWriteAnswer() {
+            const input = document.getElementById('reviewInput').value.trim();
+            if (input === currentReviewWord) {
+                alert("✨ 答對了！頻率降低。");
+                reduceCount(currentReviewWord);
+                closeModals();
+            } else {
+                alert("❌ 不對喔！請重新輸入。");
+                document.getElementById('reviewInput').value = '';
+            }
+        }
+
+        // --- 智慧綜合測驗邏輯 ---
+        let quizQueue = [];
+        let quizIndex = 0;
+        let quizCorrectCount = 0;
+
+        function startBatchQuiz() {
+            const activeWords = Object.keys(typoData).filter(w => typoData[w].current > 0);
+            if (activeWords.length === 0) { alert("太棒了！目前沒有需要消除的錯字。"); return; }
+
+            quizQueue = [];
+            for (let i = 0; i < 5; i++) {
+                if (activeWords.length === 0) break;
+                const randIdx = Math.floor(Math.random() * activeWords.length);
+                quizQueue.push(activeWords[randIdx]);
+            }
+
+            quizIndex = 0; quizCorrectCount = 0;
+            document.getElementById('quiz-modal').style.display = 'flex';
+            renderQuizQuestion();
+        }
+
+        function renderQuizQuestion() {
+            if (quizIndex >= quizQueue.length) { finishQuiz(); return; }
+
+            const targetWord = quizQueue[quizIndex];
+            const data = typoData[targetWord];
+            const interactArea = document.getElementById('quiz-interaction-area');
+            const title = document.getElementById('quiz-type-title');
+            const instr = document.getElementById('quiz-instruction');
+            const display = document.getElementById('quiz-question-display');
+
+            document.getElementById('quiz-progress').innerText = `題目 ${quizIndex + 1} / ${quizQueue.length}`;
+            interactArea.innerHTML = '';
+
+            if (targetWord.length > 1) {
+                // 詞語 -> 選擇題
+                title.innerText = "🎮 詞語辨析";
+                instr.innerText = "請根據拼音，選出正確的詞語";
+                display.innerText = data.pinyin;
+
+                let options = [targetWord];
+                let distractors = data.distractors ? [...data.distractors] : [];
+                while (distractors.length < 2) {
+                    const randomBackup = fallbackWords[Math.floor(Math.random() * fallbackWords.length)];
+                    if (!options.includes(randomBackup) && !distractors.includes(randomBackup)) distractors.push(randomBackup);
+                }
+                options.push(distractors[0], distractors[1]);
+                options.sort(() => Math.random() - 0.5);
+
+                options.forEach(opt => {
+                    const btn = document.createElement('button');
+                    btn.className = 'option-btn';
+                    btn.innerText = opt;
+                    btn.onclick = () => handleChoiceAnswer(opt, targetWord);
+                    interactArea.appendChild(btn);
+                });
+
+            } else {
+                // 單字 -> 填空題
+                title.innerText = "✏️ 拼音聽寫";
+                instr.innerText = "請輸入這個字的正確拼音";
+                display.innerText = targetWord;
+
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.className = 'quiz-input';
+                input.placeholder = '在此輸入拼音...';
+                input.id = 'quiz-pinyin-answer';
+                input.autocomplete = 'off';
+                
+                input.onkeypress = function(e){ if(e.key === 'Enter') handlePinyinAnswer(targetWord); };
+
+                const submitBtn = document.createElement('button');
+                submitBtn.className = 'btn btn-submit';
+                submitBtn.innerText = '送出答案';
+                submitBtn.onclick = () => handlePinyinAnswer(targetWord);
+
+                interactArea.appendChild(input);
+                interactArea.appendChild(submitBtn);
+                setTimeout(() => input.focus(), 100);
+            }
+        }
+
+        function handleChoiceAnswer(selected, correct) {
+            if (selected === correct) {
+                quizCorrectCount++; reduceCount(correct);
+            } else {
+                alert(`❌ 答錯了！正確答案是：${correct}`);
+            }
+            nextQuestion();
+        }
+
+        function handlePinyinAnswer(correctWord) {
+            const inputVal = document.getElementById('quiz-pinyin-answer').value.trim();
+            const correctPinyin = typoData[correctWord].pinyin;
+            const normalize = (str) => str.toLowerCase().replace(/\s/g, '');
+            
+            if (normalize(inputVal) === normalize(correctPinyin)) {
+                quizCorrectCount++; reduceCount(correctWord);
+            } else {
+                alert(`❌ 答錯了！\n題目：${correctWord}\n正確拼音：${correctPinyin}`);
+            }
+            nextQuestion();
+        }
+
+        function nextQuestion() {
+            quizIndex++;
+            renderQuizQuestion();
+        }
+
+        function finishQuiz() {
+            alert(`測驗結束！\n你答對了 ${quizCorrectCount} / ${quizQueue.length} 題`);
+            closeModals();
+        }
+
+        function reduceCount(word) {
+            if (typoData[word] && typoData[word].current > 0) {
+                typoData[word].current--;
+            }
+            saveData(); refreshUI();
+        }
+
+        function closeModals() {
+            document.querySelector('.modal[style*="display: flex"]').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
